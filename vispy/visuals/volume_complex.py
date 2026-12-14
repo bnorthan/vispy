@@ -4,7 +4,7 @@
 
 import numpy as np
 
-from ._complex import (COMPLEX_MODE_IDS, check_complex_mode, complex_clim,
+from ._complex import (COMPLEX_MODE_IDS, METHOD_IDS, check_complex_mode, complex_clim,
                        complex_functions, complex_scalar,
                        convert_complex_to_float_view, default_complex_cmap,
                        set_complex_functions_mode)
@@ -12,9 +12,11 @@ from .shaders import Function
 from .volume import VolumeVisual
 
 # $averageSample is the value accumulated by the 'average' method. Magnitude
-# accumulates abs(z), giving mean(abs(z)); the other modes accumulate the
-# complex values, which is linear for real/imaginary and a magnitude-weighted
-# circular mean for the phase modes.
+# accumulates abs(z), giving mean(abs(z)). phase_magnitude accumulates z for
+# its color and abs(z) for its opacity, so it is magnitude mode colored by
+# phase. The other modes accumulate z: linear for real/imaginary, and for
+# phase and phase_coherent a magnitude-weighted circular mean, where
+# opposite phases cancel.
 # see ._complex for what $mode and mode IDS mean.
 
 _COMPLEX_AVERAGE_SAMPLE = """
@@ -22,6 +24,7 @@ vec4 complex_average_sample(vec4 c) {{
     // storing abs(z) in the real channel keeps length(c.rg) == abs(z), so the
     // other functions need no special casing
     if ($mode == {magnitude}) return vec4(length(c.rg), 0.0, 0.0, c.a);
+    if ($mode == {phase_magnitude}) return vec4(c.rg, length(c.rg), c.a);
     return c;
 }}
 """.format(**COMPLEX_MODE_IDS)
@@ -47,8 +50,9 @@ class ComplexVolumeVisual(VolumeVisual):
             * 'magnitude': show the magnitude (`np.abs`) of the complex value.
             * 'phase': color by the phase (`np.angle`) of the complex value.
             * 'phase_magnitude': color by the phase, and use the magnitude as opacity.
+            * 'phase_coherent': as 'phase_magnitude', except with 'average' (see below).
 
-        In the 'phase' and 'phase_magnitude' modes, rendering methods select
+        In the phase modes, rendering methods select
         samples by their magnitude (e.g. 'mip' shows the phase of the strongest
         voxel along the ray, 'iso' draws a magnitude isosurface colored by
         phase), ``clim``, ``gamma`` and ``threshold`` apply to the magnitude,
@@ -59,6 +63,9 @@ class ComplexVolumeVisual(VolumeVisual):
         The 'average' method averages the magnitude (mean(abs(z))) in
         'magnitude' mode, and the complex values in the other modes, which
         is a magnitude-weighted circular mean for the phase modes.
+        'phase_magnitude' takes its opacity from mean(abs(z)), like
+        'magnitude'; 'phase_coherent' takes it from abs(mean(z)), so phase
+        that varies along the ray cancels and dims it.
     cmap : str | Colormap | None
         Colormap to use. If None (default), the cyclic 'phase' colormap is used
         for the phase modes, and 'grays' otherwise.
@@ -209,6 +216,11 @@ class ComplexVolumeVisual(VolumeVisual):
         if self._data_is_complex:
             return self._complex_hooks['averageSample']
         return super()._average_sample_snippet
+
+    @VolumeVisual.method.setter
+    def method(self, method):
+        VolumeVisual.method.fset(self, method)
+        self._complex_hooks['toScalar']['method'] = METHOD_IDS['average'] if method == 'average' else 0
 
     @VolumeVisual.clim.setter
     def clim(self, value):

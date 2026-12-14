@@ -31,8 +31,14 @@ COMPLEX_MODE_IDS = {
     "magnitude": 2,
     "phase": 3,
     "phase_magnitude": 4,
+    "phase_coherent": 5,
 }
-PHASE_MODES = ("phase", "phase_magnitude")
+PHASE_MODES = ("phase", "phase_magnitude", "phase_coherent")
+
+# the rendering method, right now we only need to know if 'average' was used
+# and then, in phase_magnitude mode, read the average magnitude from the blue
+# channel (see complex_to_scalar)
+METHOD_IDS = {"average": 1}
 
 # note that glsl braces are doubled so they survive str.format
 
@@ -40,10 +46,12 @@ COMPLEX_TO_SCALAR = """
 float complex_to_scalar(vec4 raw) {{
     if ($mode == {real}) return raw.r;
     if ($mode == {imaginary}) return raw.g;
+    // after 'average', phase_magnitude has mean(abs(z)) in b
+    if ($mode == {phase_magnitude} && $method == {average}) return raw.b;
     // magnitude, and the phase modes
     return length(raw.rg);
 }}
-""".format(**COMPLEX_MODE_IDS)
+""".format(**COMPLEX_MODE_IDS, **METHOD_IDS)
 
 # signature: vec2 f(vec4 raw, vec2 clim, float gamma) -> (colormap input, opacity)
 # $to_scalar must be set to a COMPLEX_TO_SCALAR function, see complex_functions
@@ -53,7 +61,7 @@ vec2 complex_colormap_input(vec4 raw, vec2 clim, float gamma) {{
     float s = $to_scalar(raw);
     s = clamp(s, min(clim.x, clim.y), max(clim.x, clim.y));
     s = pow((s - clim.x) / (clim.y - clim.x), gamma);
-    if ($mode != {phase} && $mode != {phase_magnitude})
+    if ($mode != {phase} && $mode != {phase_magnitude} && $mode != {phase_coherent})
         // no opacity regulator for non-phase modes
         return vec2(s, 1.0);
 
@@ -61,8 +69,8 @@ vec2 complex_colormap_input(vec4 raw, vec2 clim, float gamma) {{
     // atan(0, 0) is undefined, so we map 0 -> 0 explicitly
     float phase = (raw.r == 0.0 && raw.g == 0.0) ? 0.0 : atan(raw.g, raw.r);
     float phase_norm = (phase + 3.14159265358979) / 6.28318530717959;
-    // phase_magnitude uses the normalized magnitude as opacity
-    return vec2(phase_norm, ($mode == {phase_magnitude}) ? s : 1.0);
+    // phase_magnitude and phase_coherent use the normalized magnitude as opacity
+    return vec2(phase_norm, ($mode == {phase}) ? 1.0 : s);
 }}
 """.format(**COMPLEX_MODE_IDS)
 
@@ -75,6 +83,7 @@ def complex_functions(complex_mode):
     to_scalar = Function(COMPLEX_TO_SCALAR)
     colormap_input = Function(COMPLEX_COLORMAP_INPUT)
     colormap_input['to_scalar'] = to_scalar
+    to_scalar['method'] = 0
     set_complex_functions_mode((to_scalar, colormap_input), complex_mode)
     return to_scalar, colormap_input
 
@@ -92,6 +101,7 @@ CPU_COMPLEX_TO_SCALAR = {
     "magnitude": np.abs,
     "phase": np.abs,
     "phase_magnitude": np.abs,
+    "phase_coherent": np.abs,
 }
 
 def check_complex_mode(value):

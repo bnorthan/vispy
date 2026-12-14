@@ -40,8 +40,10 @@ class ComplexImageVisual(ImageVisual):
             * 'magnitude': show the magnitude (`np.abs`) of the complex value.
             * 'phase': color by the phase (`np.angle`) of the complex value.
             * 'phase_magnitude': color by the phase, and use the magnitude as opacity.
+            * 'phase_coherent': the same as 'phase_magnitude' for an image (it
+              differs only when a volume averages along rays).
 
-        In the 'phase' and 'phase_magnitude' modes, clim and gamma apply to
+        In the phase modes, clim and gamma apply to
         the magnitude, and don't affect colormapping. A cyclic colormap (such
         as 'phase', or 'twilight' from matplotlib) should be used for these modes.
     cmap : str | Colormap | None
