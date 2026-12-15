@@ -145,7 +145,7 @@ class Window(QtWidgets.QWidget):
         top = float(np.abs(self.fft).max())
         if mode in PHASE_MODES:
             fft_volume.cmap = 'phase'
-        elif mode == 'magnitude':
+        elif mode in ('magnitude', 'coherent'):
             fft_volume.cmap = 'grays'
         else:
             fft_volume.cmap = SIGNED_CMAP

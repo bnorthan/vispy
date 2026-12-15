@@ -51,6 +51,7 @@ class ComplexVolumeVisual(VolumeVisual):
             * 'phase': color by the phase (`np.angle`) of the complex value.
             * 'phase_magnitude': color by the phase, and use the magnitude as opacity.
             * 'phase_coherent': as 'phase_magnitude', except with 'average' (see below).
+            * 'coherent': as 'magnitude', except with 'average' (see below).
 
         In the phase modes, rendering methods select
         samples by their magnitude (e.g. 'mip' shows the phase of the strongest
@@ -65,7 +66,8 @@ class ComplexVolumeVisual(VolumeVisual):
         is a magnitude-weighted circular mean for the phase modes.
         'phase_magnitude' takes its opacity from mean(abs(z)), like
         'magnitude'; 'phase_coherent' takes it from abs(mean(z)), so phase
-        that varies along the ray cancels and dims it.
+        that varies along the ray cancels and dims it. 'coherent' shows
+        abs(mean(z)) itself, as 'magnitude' shows mean(abs(z)).
     cmap : str | Colormap | None
         Colormap to use. If None (default), the cyclic 'phase' colormap is used
         for the phase modes, and 'grays' otherwise.

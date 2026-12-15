@@ -42,6 +42,8 @@ class ComplexImageVisual(ImageVisual):
             * 'phase_magnitude': color by the phase, and use the magnitude as opacity.
             * 'phase_coherent': the same as 'phase_magnitude' for an image (it
               differs only when a volume averages along rays).
+            * 'coherent': the same as 'magnitude' for an image (it differs
+              only when a volume averages along rays).
 
         In the phase modes, clim and gamma apply to
         the magnitude, and don't affect colormapping. A cyclic colormap (such

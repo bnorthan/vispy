@@ -32,6 +32,7 @@ COMPLEX_MODE_IDS = {
     "phase": 3,
     "phase_magnitude": 4,
     "phase_coherent": 5,
+    "coherent": 6,
 }
 PHASE_MODES = ("phase", "phase_magnitude", "phase_coherent")
 
@@ -102,6 +103,7 @@ CPU_COMPLEX_TO_SCALAR = {
     "phase": np.abs,
     "phase_magnitude": np.abs,
     "phase_coherent": np.abs,
+    "coherent": np.abs,
 }
 
 def check_complex_mode(value):
