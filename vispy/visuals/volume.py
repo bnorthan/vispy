@@ -98,6 +98,7 @@ uniform float u_attenuation;
 uniform float u_base_attenuation;
 uniform float u_relative_step_size;
 uniform float u_mip_cutoff;
+uniform float u_mip_depth_cutoff;
 uniform float u_minip_cutoff;
 uniform int u_rgb_mode;
 
@@ -437,6 +438,9 @@ _MIP_SNIPPETS = dict(
                 loc += small_step;
             }
             frag_depth_point = max_loc_tex * u_shape;
+            // if the maximum value is below the depth cutoff, set the depth to the end of the ray
+            if ( maxval < u_mip_depth_cutoff )
+                frag_depth_point = (start_loc + step * float(nsteps)) * u_shape;
             gl_FragColor = applyColormap(maxcolor);
         } else {
             discard;
@@ -477,6 +481,9 @@ _ATTENUATED_MIP_SNIPPETS = dict(
     after_loop="""
         if ( maxi > -1 ) {
             frag_depth_point = max_loc_tex * u_shape;
+            // if the maximum value is below the depth cutoff, set the depth to the end of the ray
+            if ( maxval < u_mip_depth_cutoff )
+                frag_depth_point = (start_loc + step * float(nsteps)) * u_shape;
             gl_FragColor = applyColormap(maxcolor);
         }
         else {
@@ -761,7 +768,7 @@ class VolumeVisual(Visual):
                  raycasting_mode='volume', plane_position=None,
                  plane_normal=None, plane_thickness=1.0, clipping_planes=None,
                  clipping_planes_coord_system='scene', mip_cutoff=None,
-                 minip_cutoff=None):
+                 minip_cutoff=None, mip_depth_cutoff=None):
 
         tr = ['visual', 'scene', 'document', 'canvas', 'framebuffer', 'render']
         if clipping_planes_coord_system not in tr:
@@ -817,6 +824,7 @@ class VolumeVisual(Visual):
         # Set params
         self.raycasting_mode = raycasting_mode
         self.mip_cutoff = mip_cutoff
+        self.mip_depth_cutoff = mip_depth_cutoff
         self.minip_cutoff = minip_cutoff
         self.method = method
         self.relative_step_size = relative_step_size
@@ -1160,6 +1168,7 @@ class VolumeVisual(Visual):
         self.shared_program.frag['cmap'] = Function(self._cmap.glsl_map)
         self.shared_program['texture2D_LUT'] = self.cmap.texture_lut()
         self.shared_program['u_mip_cutoff'] = self._mip_cutoff
+        self.shared_program['u_mip_depth_cutoff'] = self._mip_depth_cutoff
         self.shared_program['u_minip_cutoff'] = self._minip_cutoff
         self._need_interpolation_update = True
         self.update()
@@ -1342,6 +1351,24 @@ class VolumeVisual(Visual):
             value = np.finfo('float32').min
         self._mip_cutoff = float(value)
         self.shared_program['u_mip_cutoff'] = self._mip_cutoff
+        self.update()
+
+    @property
+    def mip_depth_cutoff(self):
+        """The lower cutoff value for depth in `mip` and `attenuated_mip`.
+
+        Where the maximum along a ray is below the cutoff, the depth is set to
+        the back of the volume instead of the location of the maximum.
+        """
+        return self._mip_depth_cutoff
+
+    @mip_depth_cutoff.setter
+    def mip_depth_cutoff(self, value):
+        # if no value was set, make it float32 min
+        if value is None:
+            value = np.finfo('float32').min
+        self._mip_depth_cutoff = float(value)
+        self.shared_program['u_mip_depth_cutoff'] = self._mip_depth_cutoff
         self.update()
 
     @property
